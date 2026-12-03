@@ -14,6 +14,9 @@ const env = {
     guildId: required('GUILD_ID'),
     ownerId: required("OWNER_ID"),
     alertChannelId: process.env.ALERT_CHANNEL_ID || null,
+    debug: process.env.DEBUG === "true",
+    wonderApiPort: parseInt(required("WONDER_API_PORT"), 10),
+    wonderApiKey: required("WONDER_API_KEY")
 };
 
 export default env;

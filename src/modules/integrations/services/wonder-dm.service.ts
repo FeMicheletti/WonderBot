@@ -1,5 +1,6 @@
 import { Client, EmbedBuilder } from "discord.js";
 import logger from "../../../shared/utils/logger.util";
+import env from "../../../config/env";
 
 export type WonderDmPayload = {
     discordUserId: string;
@@ -25,19 +26,21 @@ export class WonderDmService {
     static async send(client: Client, payload: WonderDmPayload) {
         this.validate(payload);
 
-        logger.info(`[WonderDM] Bot autenticado: ${client.user?.tag}`);
-        logger.info(`[WonderDM] Destinatário: ${payload.discordUserId}`);
-
-        for (const guild of client.guilds.cache.values()) {
-            try {
-                const member = await guild.members.fetch({
-                user: payload.discordUserId,
-                force: true,
-                });
-
-                logger.info(`[WonderDM] Servidor: ${guild.name} (${guild.id}) | ` + `Jogador encontrado: ${member.user.tag}`);
-            } catch (error: any) {
-                logger.warn(`[WonderDM] Servidor: ${guild.name} (${guild.id}) | ` + `Membro não encontrado ou consulta falhou. Código: ${error?.code}`);
+        if (env.debug) {
+            logger.info(`[WonderDM] Bot autenticado: ${client.user?.tag}`);
+            logger.info(`[WonderDM] Destinatário: ${payload.discordUserId}`);
+    
+            for (const guild of client.guilds.cache.values()) {
+                try {
+                    const member = await guild.members.fetch({
+                    user: payload.discordUserId,
+                    force: true,
+                    });
+    
+                    logger.info(`[WonderDM] Servidor: ${guild.name} (${guild.id}) | ` + `Jogador encontrado: ${member.user.tag}`);
+                } catch (error: any) {
+                    logger.warn(`[WonderDM] Servidor: ${guild.name} (${guild.id}) | ` + `Membro não encontrado ou consulta falhou. Código: ${error?.code}`);
+                }
             }
         }
 
