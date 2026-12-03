@@ -82,6 +82,11 @@ export class WonderHttpApi {
 
                 const discordCode = (error as { code?: number })?.code;
 
+                if (discordCode === 50278) {
+                    respond(403, {success: false, code: "DISCORD_DM_UNAVAILABLE", error: "O Discord recusou a DM. Verifique o servidor em comum e as configurações de mensagens privadas do jogador."});
+                    return;
+                }
+
                 if (discordCode === 50007) {
                     respond(403, { error: "Não foi possível enviar DM para esse usuário." });
                     return;
