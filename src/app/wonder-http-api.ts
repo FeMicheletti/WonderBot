@@ -3,6 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import { Client } from "discord.js";
 import logger from "../shared/utils/logger.util";
 import { InvalidDmPayloadError, WonderDmPayload, WonderDmService } from "../modules/integrations/services/wonder-dm.service";
+import { WonderGuildMessageError, WonderGuildMessagePayload, WonderGuildMessageService } from "../modules/integrations/services/wonder-guild-message.service";
 
 export class WonderHttpApi {
     private static server: ReturnType<typeof createServer> | null = null;
@@ -37,7 +38,10 @@ export class WonderHttpApi {
                 return;
             }
 
-            if (req.url !== "/internal/v1/dm") {
+            const isDmRoute = req.url === "/internal/v1/dm";
+            const isGuildRoute = req.url === "/internal/v1/guild-message";
+
+            if (!isDmRoute && !isGuildRoute) {
                 respond(404, { error: "Not found" });
                 return;
             }
@@ -61,7 +65,10 @@ export class WonderHttpApi {
 
             try {
                 const payload = await this.readBody(req);
-                const result = await WonderDmService.send(client, payload as WonderDmPayload);
+
+                const result = isGuildRoute ? await WonderGuildMessageService.send(client, payload as WonderGuildMessagePayload) : await WonderDmService.send(client, payload as WonderDmPayload);
+
+                respond(200, result);
 
                 respond(200, result);
             } catch (error) {
@@ -94,6 +101,14 @@ export class WonderHttpApi {
 
                 if (discordCode === 10013) {
                     respond(404, { error: "Usuário do Discord não encontrado." });
+                    return;
+                }
+
+                if (error instanceof WonderGuildMessageError) {
+                    respond(error.status, {
+                        success: false,
+                        error: error.message,
+                    });
                     return;
                 }
 
