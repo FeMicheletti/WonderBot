@@ -1,0 +1,17 @@
+node_modules
+dist
+
+.git
+.github
+.idea
+.vscode
+
+.env
+.env.*
+
+*.log
+
+cookies.txt
+youtube-profile/
+
+npm-debug.log*
