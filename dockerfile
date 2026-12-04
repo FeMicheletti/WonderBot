@@ -22,7 +22,6 @@ RUN apt-get update \
 
 COPY package*.json ./
 
-# Instala as dependências
 RUN if [ -f package-lock.json ]; then \
         npm ci --include=dev; \
     else \
@@ -31,25 +30,27 @@ RUN if [ -f package-lock.json ]; then \
 
 COPY . .
 
-RUN npm install --save-prod sodium-native
+RUN npm install --include=dev --save-prod sodium-native
 
 RUN npm run build
 
-# Valida a compilação
+# Valida a compilação e as dependências
 RUN test -f dist/index.js \
-    && test -f dist/deploy.js
+    && test -f dist/deploy.js \
+    && test -f tsconfig.json \
+    && test -x node_modules/.bin/ts-node-dev
 
 RUN node -e "require('sodium-native')" \
     && node -e "require('@discordjs/opus')"
 
+
 # ==========================================
-# PRODUCTION
+# RUNTIME
 # ==========================================
 FROM node:22-bookworm-slim AS runner
 
 WORKDIR /app
 
-ENV NODE_ENV=production
 ENV PORT=3100
 ENV PLAYWRIGHT_BROWSERS_PATH=/root/.cache/ms-playwright
 
@@ -69,7 +70,7 @@ RUN apt-get update \
         libsodium23 \
     && rm -rf /var/lib/apt/lists/*
 
-# YT-DLP com dependências adicionais
+# YT-DLP
 RUN python3 -m pip install \
     --no-cache-dir \
     --break-system-packages \
@@ -88,6 +89,7 @@ COPY --from=builder /app/package*.json ./
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/src ./src
+COPY --from=builder /app/tsconfig*.json ./
 
 # Chromium
 RUN ./node_modules/.bin/playwright install --with-deps chromium \
@@ -106,7 +108,11 @@ RUN node -v \
     && deno --version \
     && ffmpeg -version \
     && node -e "require('@discordjs/opus')" \
-    && node -e "require('sodium-native')"
+    && node -e "require('sodium-native')" \
+    && test -x node_modules/.bin/ts-node-dev \
+    && test -f tsconfig.json \
+    && test -f src/index.ts \
+    && test -f dist/deploy.js
 
 COPY docker-entrypoint.wonder.sh ./
 
