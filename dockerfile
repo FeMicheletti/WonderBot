@@ -10,6 +10,7 @@ ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         python3 \
+        python-is-python3 \
         make \
         g++ \
         git \
@@ -19,15 +20,20 @@ RUN apt-get update \
         libsodium-dev \
     && rm -rf /var/lib/apt/lists/*
 
-COPY package.json package-lock.json ./
+COPY package*.json ./
 
-RUN npm ci
+# Instala as dependências
+RUN if [ -f package-lock.json ]; then \
+        npm ci; \
+    else \
+        npm install; \
+    fi
 
 COPY . .
 
 RUN npm run build
 
-# Valida os arquivos compilados
+# Valida a compilação
 RUN test -f dist/index.js \
     && test -f dist/deploy.js
 
@@ -43,16 +49,17 @@ FROM node:22-bookworm-slim AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production
-ENV PLAYWRIGHT_BROWSERS_PATH=/root/.cache/ms-playwright
 ENV PORT=3100
+ENV PLAYWRIGHT_BROWSERS_PATH=/root/.cache/ms-playwright
 
 ARG YTDLP_VERSION=2026.11.23
 ARG DENO_VERSION=2.9.8
 
-# Dependências de runtime
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         python3 \
+        python3-pip \
+        python-is-python3 \
         ffmpeg \
         curl \
         unzip \
@@ -61,13 +68,13 @@ RUN apt-get update \
         libsodium23 \
     && rm -rf /var/lib/apt/lists/*
 
-# Instala yt-dlp
-RUN curl -fsSL \
-    "https://github.com/yt-dlp/yt-dlp/releases/download/${YTDLP_VERSION}/yt-dlp" \
-    -o /usr/local/bin/yt-dlp \
-    && chmod +x /usr/local/bin/yt-dlp
+# YT-DLP com dependências adicionais
+RUN python3 -m pip install \
+    --no-cache-dir \
+    --break-system-packages \
+    "yt-dlp[default]==${YTDLP_VERSION}"
 
-# Instala Deno
+# Deno
 RUN curl -fsSL \
     "https://github.com/denoland/deno/releases/download/v${DENO_VERSION}/deno-x86_64-unknown-linux-gnu.zip" \
     -o /tmp/deno.zip \
@@ -75,32 +82,30 @@ RUN curl -fsSL \
     && chmod +x /usr/local/bin/deno \
     && rm -f /tmp/deno.zip
 
-# Copia a aplicação e dependências
-COPY --from=builder /app/package.json ./
-COPY --from=builder /app/package-lock.json ./
+# Aplicação
+COPY --from=builder /app/package*.json ./
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/dist ./dist
-
-# Preserva estrutura original e arquivos utilizados pelo bot
 COPY --from=builder /app/src ./src
 
-# Instala somente Chromium e suas dependências
+# Chromium
 RUN ./node_modules/.bin/playwright install --with-deps chromium \
     && rm -rf /var/lib/apt/lists/* \
     && npm cache clean --force
 
-# Preserva os caminhos dos mounts
+# Diretórios persistentes
 RUN mkdir -p \
     /app/youtube-profile \
     /app/src/storage/data
 
-# Valida dependências de runtime
+# Validações
 RUN node -v \
     && python3 --version \
     && yt-dlp --version \
     && deno --version \
     && ffmpeg -version \
-    && node -e "require('@discordjs/opus')"
+    && node -e "require('@discordjs/opus')" \
+    && node -e "require('sodium-native')"
 
 COPY docker-entrypoint.wonder.sh ./
 
