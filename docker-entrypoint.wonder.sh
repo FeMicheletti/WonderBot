@@ -4,7 +4,7 @@ set -e
 
 cd /app
 
-echo "[Wonder] Starting production environment..."
+echo "[Wonder] Starting environment..."
 
 echo "[Wonder] Node: $(node -v)"
 echo "[Wonder] YT-DLP: $(yt-dlp --version)"
@@ -18,4 +18,4 @@ fi
 
 echo "[Wonder] Starting bot..."
 
-exec node dist/index.js
+exec npm run dev

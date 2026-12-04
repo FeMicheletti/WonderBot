@@ -24,9 +24,9 @@ COPY package*.json ./
 
 # Instala as dependências
 RUN if [ -f package-lock.json ]; then \
-        npm ci; \
+        npm ci --include=dev; \
     else \
-        npm install; \
+        npm install --include=dev; \
     fi
 
 COPY . .
@@ -38,9 +38,6 @@ RUN npm run build
 # Valida a compilação
 RUN test -f dist/index.js \
     && test -f dist/deploy.js
-
-# Remove dependências de desenvolvimento
-RUN npm prune --omit=dev
 
 RUN node -e "require('sodium-native')" \
     && node -e "require('@discordjs/opus')"
