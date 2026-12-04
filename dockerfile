@@ -31,6 +31,8 @@ RUN if [ -f package-lock.json ]; then \
 
 COPY . .
 
+RUN npm install --save-prod sodium-native
+
 RUN npm run build
 
 # Valida a compilação
@@ -40,6 +42,8 @@ RUN test -f dist/index.js \
 # Remove dependências de desenvolvimento
 RUN npm prune --omit=dev
 
+RUN node -e "require('sodium-native')" \
+    && node -e "require('@discordjs/opus')"
 
 # ==========================================
 # PRODUCTION
