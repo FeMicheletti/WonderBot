@@ -1,0 +1,15 @@
+extends:
+  - recommended-strict
+
+rules:
+  # /health has no implemented 4xx branch for its exact GET operation.
+  # Do not invent a response just to satisfy a general style rule.
+  operation-4xx-response: off
+  # The requested development server is localhost; no production URL is known.
+  no-server-example.com: off
+  no-invalid-media-type-examples:
+    severity: error
+    allowAdditionalProperties: true
+  no-invalid-schema-examples:
+    severity: error
+    allowAdditionalProperties: true
