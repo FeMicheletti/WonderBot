@@ -3,41 +3,12 @@ info:
   title: Wonder API
   version: 2.0.0
   description: |
-    Internal HTTP interface for the Wonder Discord bot. It exposes public
-    Discord readiness information and authenticated delivery of direct messages
-    and messages to explicitly allowed guild text channels.
-
-    The document version follows package.json (2.0.0); messaging routes use the
-    existing /internal/v1 namespace. Requests are processed synchronously and
-    successful delivery returns Discord identifiers, not the message contents.
-    There is no idempotency key: retrying a send can create duplicate messages.
-
-    The listener starts after the first Discord ready event. WONDER_API_KEY
-    must contain at least 32 characters; WONDER_API_PORT controls the port.
-    The application environment loader requires both variables even though
-    the HTTP class has a port fallback of 3100. A missing listener is not an
-    HTTP 503 response.
-
-    Paths are matched against the raw request URL. Query strings and trailing
-    slashes produce 404 responses; no query or path parameters are supported.
-    Unknown paths return {"error":"Not found"}. Methods other than POST on
-    either exact messaging path return 405 before authentication. Methods other
-    than GET on /health return the generic 404 response.
-
-    Send application/json encoded as UTF-8. The implementation parses JSON
-    regardless of the Content-Type header and does not enforce a media type.
-    Messaging request bodies are limited to 16384 bytes, including whitespace.
-    All application responses use application/json; charset=utf-8 and
-    Cache-Control: no-store. Error strings are preserved in their original
-    language because they are part of the implemented response contract.
-
-    String length checks use JavaScript UTF-16 code units. OpenAPI maxLength
-    counts Unicode characters, so additional contract assertions are needed
-    for supplementary characters, the 6000-unit aggregate embed limit, HTTPS
-    URL parsing, and the final guild message length after adding mentions.
-    Unknown JSON properties are not rejected by local validation. Only supported
-    request and embed properties are explicitly read; field objects are
-    forwarded to discord.js.
+    Internal HTTP interface for the Wonder Discord bot. It exposes public Discord readiness information and authenticated delivery of direct messages and messages to explicitly allowed guild text channels.
+    The document version follows package.json (2.0.0); messaging routes use the existing /internal/v1 namespace. Requests are processed synchronously and successful delivery returns Discord identifiers, not the message contents. There is no idempotency key: retrying a send can create duplicate messages.
+    The listener starts after the first Discord ready event. WONDER_API_KEY must contain at least 32 characters; WONDER_API_PORT controls the port. The application environment loader requires both variables even though the HTTP class has a port fallback of 3100. A missing listener is not an HTTP 503 response.
+    Paths are matched against the raw request URL. Query strings and trailing slashes produce 404 responses; no query or path parameters are supported. Unknown paths return {"error":"Not found"}. Methods other than POST on either exact messaging path return 405 before authentication. Methods other than GET on /health return the generic 404 response.
+    Send application/json encoded as UTF-8. The implementation parses JSON regardless of the Content-Type header and does not enforce a media type. Messaging request bodies are limited to 16384 bytes, including whitespace. All application responses use application/json; charset=utf-8 and Cache-Control: no-store. Error strings are preserved in their original language because they are part of the implemented response contract.
+    String length checks use JavaScript UTF-16 code units. OpenAPI maxLength counts Unicode characters, so additional contract assertions are needed for supplementary characters, the 6000-unit aggregate embed limit, HTTPS URL parsing, and the final guild message length after adding mentions. Unknown JSON properties are not rejected by local validation. Only supported request and embed properties are explicitly read; field objects are forwarded to discord.js.
   license:
     name: ISC
     url: https://opensource.org/license/isc-license-txt
@@ -56,9 +27,7 @@ paths:
       tags: [Health]
       summary: Get Service Health
       description: |
-        Returns the current result of Discord client readiness checks. This
-        endpoint is public and does not validate Authorization. It is available
-        only after the HTTP listener starts following the first ready event.
+        Returns the current result of Discord client readiness checks. This endpoint is public and does not validate Authorization. It is available only after the HTTP listener starts following the first ready event.
       security: []
       responses:
         '200':
@@ -69,73 +38,43 @@ paths:
     post:
       operationId: sendDirectMessage
       tags: [Messaging]
+      x-apidog-folder: Messaging
       summary: Send Direct Message
       description: |
-        Fetches a Discord user and sends content, one embed, or both. Automatic
-        mention parsing is disabled (allowedMentions.parse is empty). The bot
-        adds a timestamp and a default color to each embed. Shared guilds and
-        the recipient's privacy settings can prevent delivery.
-
-        Evaluation order: method, Bearer authentication, Discord readiness,
-        body parsing and size, payload validation, user lookup, and delivery.
-        There is no guild/channel allowlist check for this operation. With
-        DEBUG=true, the service also attempts diagnostic member lookups in
-        cached guilds; diagnostic lookup failures do not abort the send.
-
-        Non-empty whitespace content and an empty embed object pass local DM
-        validation, but Discord or discord.js can still reject them with 502.
-        The response does not expose raw upstream error details.
+        Fetches a Discord user and sends content, one embed, or both. Automatic mention parsing is disabled (allowedMentions.parse is empty). The bot adds a timestamp and a default color to each embed. Shared guilds and the recipient's privacy settings can prevent delivery.
+        Evaluation order: method, Bearer authentication, Discord readiness, body parsing and size, payload validation, user lookup, and delivery. There is no guild/channel allowlist check for this operation. With DEBUG=true, the service also attempts diagnostic member lookups in cached guilds; diagnostic lookup failures do not abort the send.
+        Non-empty whitespace content and an empty embed object pass local DM validation, but Discord or discord.js can still reject them with 502. The response does not expose raw upstream error details.
       security:
         - WonderBearerAuth: []
       requestBody:
         required: true
         description: |
-          JSON payload, at most 16384 UTF-8 bytes. Supply a non-empty content
-          string or an embed object. Invalid request examples are included in
-          the description below, outside the valid examples collection.
-
-          Invalid recipient (400, discordUserId inválido.):
-          `{"discordUserId":"invalid","content":"Hello"}`
-
-          Missing message (400, Informe content ou embed.):
-          `{"discordUserId":"111111111111111111"}`
-
+          JSON payload, at most 16384 UTF-8 bytes. Supply a non-empty content string or an embed object. Invalid request examples are included in the description below, outside the valid examples collection.
+          Invalid recipient (400, discordUserId inválido.): `{"discordUserId":"invalid","content":"Hello"}`
+          Missing message (400, Informe content ou embed.): `{"discordUserId":"111111111111111111"}`
           Malformed JSON (400, JSON inválido.): `{"discordUserId":`
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/DirectMessageRequest'
-            examples:
-              plainText:
-                summary: Direct message with text
-                value:
-                  discordUserId: '111111111111111111'
-                  content: Your study session starts in 15 minutes.
-              embedWithFields:
-                summary: Embed-only message with optional presentation fields
-                value:
-                  discordUserId: '111111111111111111'
-                  embed:
-                    title: Study session reminder
-                    description: Your next session is ready.
-                    color: '#5865F2'
-                    thumbnailUrl: https://example.com/images/study-icon.png
-                    imageUrl: https://example.com/images/study-session.png
-                    footer: Wonder study reminders
-                    fields:
-                      - name: Topic
-                        value: HTTP API contracts
-                        inline: true
-                      - name: Duration
-                        value: 45 minutes
-                        inline: true
-              textAndEmbed:
-                summary: Text and an embed using the default color
-                value:
-                  discordUserId: '111111111111111111'
-                  content: Your session notes are available.
-                  embed:
-                    description: Review the exercises before the next session.
+            example:
+              discordUserId: '111111111111111111'
+              embed:
+                title: 🛒 Compra realizada na Shynx!
+                description: Sua compra foi concluída com sucesso! O equipamento está pronto para sua jornada.
+                color: '#57F287'
+                thumbnailUrl: https://exemplo.com/espada.png
+                footer: Shynx • Jornadas
+                fields:
+                - name: Item
+                  value: Espada Longa
+                  inline: true
+                - name: Quantidade
+                  value: '1'
+                  inline: true
+                - name: Valor
+                  value: 150 moedas
+                  inline: true
       responses:
         '200':
           $ref: '#/components/responses/DirectMessageSent'
@@ -159,93 +98,46 @@ paths:
     post:
       operationId: sendGuildMessage
       tags: [Messaging]
+      x-apidog-folder: Messaging
       summary: Send Guild Message
       description: |
-        Sends text, one embed, explicitly selected mentions, or a combination
-        to a Discord guild TextChannel. Threads, DMs, voice channels and other
-        channel types are rejected by the TextChannel instance check.
-
-        Both the guild and channel must be present in WONDER_ALLOWED_GUILD_IDS
-        and WONDER_ALLOWED_CHANNEL_IDS respectively. These comma-separated
-        allowlists default to empty; an empty allowlist denies every target.
-        The bot must be in the guild and have ViewChannel and SendMessages;
-        EmbedLinks is also required when an embed is supplied.
-
-        mentionUserId must resolve to a member of the target guild. A role
-        must exist and either be mentionable or the bot must have
-        MentionEveryone. The outgoing content joins the user mention, role
-        mention and supplied content with newlines, in that order; the final
-        result must not exceed 2000 UTF-16 code units. Only the explicitly
-        selected user and role are allowed mentions; automatic parsing is off.
-
-        Evaluation order: method, authentication, readiness, body parsing and
-        size, payload validation, guild/channel allowlists, cached guild lookup,
-        channel lookup, permissions, mention lookups, final content length,
-        embed construction, and delivery. Channel/member/role lookup errors
-        are swallowed and reported as the corresponding 404. Other unhandled
-        integration failures use 502, unless matched by the shared Discord
-        error-code handler (50278, 50007 or 10013).
+        Sends text, one embed, explicitly selected mentions, or a combination to a Discord guild TextChannel. Threads, DMs, voice channels and other channel types are rejected by the TextChannel instance check.
+        Both the guild and channel must be present in WONDER_ALLOWED_GUILD_IDS and WONDER_ALLOWED_CHANNEL_IDS respectively. These comma-separated allowlists default to empty; an empty allowlist denies every target. The bot must be in the guild and have ViewChannel and SendMessages; EmbedLinks is also required when an embed is supplied.
+        mentionUserId must resolve to a member of the target guild. A role must exist and either be mentionable or the bot must have MentionEveryone. The outgoing content joins the user mention, role mention and supplied content with newlines, in that order; the final result must not exceed 2000 UTF-16 code units. Only the explicitly selected user and role are allowed mentions; automatic parsing is off.
+        Evaluation order: method, authentication, readiness, body parsing and size, payload validation, guild/channel allowlists, cached guild lookup, channel lookup, permissions, mention lookups, final content length, embed construction, and delivery. Channel/member/role lookup errors are swallowed and reported as the corresponding 404. Other unhandled integration failures use 502, unless matched by the shared Discord error-code handler (50278, 50007 or 10013).
       security:
         - WonderBearerAuth: []
       requestBody:
         required: true
         description: |
-          JSON payload, at most 16384 UTF-8 bytes. Supply meaningful content,
-          an explicit mention, or an embed containing a title, description,
-          image, thumbnail or at least one field. Footer/color alone do not
-          satisfy the message requirement. Invalid request examples:
-
-          Invalid channel (400 with success=false, IDs do Discord inválidos.):
-          `{"guildId":"222222222222222222","channelId":"invalid","content":"Hello"}`
-
-          Missing message (400 with success=false, Informe uma mensagem ou embed.):
-          `{"guildId":"222222222222222222","channelId":"333333333333333333"}`
-
-          Null embed (400 with success=false, Embed inválido.):
-          `{"guildId":"222222222222222222","channelId":"333333333333333333","content":"Hello","embed":null}`
+          JSON payload, at most 16384 UTF-8 bytes. Supply meaningful content, an explicit mention, or an embed containing a title, description, image, thumbnail or at least one field. Footer/color alone do not satisfy the message requirement. Invalid request examples:
+          Invalid channel (400 with success=false, IDs do Discord inválidos.): `{"guildId":"222222222222222222","channelId":"invalid","content":"Hello"}`
+          Missing message (400 with success=false, Informe uma mensagem ou embed.): `{"guildId":"222222222222222222","channelId":"333333333333333333"}`
+          Null embed (400 with success=false, Embed inválido.): `{"guildId":"222222222222222222","channelId":"333333333333333333","content":"Hello","embed":null}`
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/GuildMessageRequest'
-            examples:
-              plainText:
-                summary: Guild text message
-                value:
-                  guildId: '222222222222222222'
-                  channelId: '333333333333333333'
-                  content: The study room is now open.
-              embedWithMentions:
-                summary: Embed with optional user and role mentions
-                value:
-                  guildId: '222222222222222222'
-                  channelId: '333333333333333333'
-                  mentionUserId: '111111111111111111'
-                  mentionRoleId: '444444444444444444'
-                  content: Please review the session agenda.
-                  embed:
-                    title: Study group agenda
-                    description: This week we will review API contracts.
-                    color: '#5865F2'
-                    thumbnailUrl: https://example.com/images/study-icon.png
-                    imageUrl: https://example.com/images/agenda.png
-                    footer: Wonder study group
-                    fields:
-                      - name: Topic
-                        value: OpenAPI 3.0.3
-                        inline: false
-              mentionOnly:
-                summary: Explicit role mention without text or embed
-                value:
-                  guildId: '222222222222222222'
-                  channelId: '333333333333333333'
-                  mentionRoleId: '444444444444444444'
-              embedOnly:
-                summary: Embed without text or mentions
-                value:
-                  guildId: '222222222222222222'
-                  channelId: '333333333333333333'
-                  embed:
-                    description: Session notes are available in the study room.
+            example:
+              guildId: '222222222222222222'
+              channelId: '333333333333333333'
+              mentionUserId: '111111111111111111'
+              embed:
+                title: 🛒 Compra realizada na Shynx!
+                description: Sua compra foi concluída com sucesso. Boa jornada!
+                color: '#57F287'
+                thumbnailUrl: https://exemplo.com/items/espada.png
+                footer: Shynx • Jornadas
+                fields:
+                - name: Item
+                  value: Espada Longa
+                  inline: true
+                - name: Quantidade
+                  value: '1'
+                  inline: true
+                - name: Total
+                  value: 150 moedas
+                  inline: true
       responses:
         '200':
           $ref: '#/components/responses/GuildMessageSent'
@@ -271,12 +163,7 @@ components:
       type: http
       scheme: bearer
       description: |
-        Static shared secret configured with WONDER_API_KEY, not a JWT.
-        Send Authorization: Bearer followed by one space and the exact key.
-        The entire header value is compared with timingSafeEqual after a byte
-        length check; casing, spaces and credential bytes must match exactly.
-        Configure the value privately in your client; no credential is embedded
-        in this document. Both messaging operations use the same key.
+        Static shared secret configured with WONDER_API_KEY, not a JWT. Send Authorization: Bearer followed by one space and the exact key. The entire header value is compared with timingSafeEqual after a byte length check; casing, spaces and credential bytes must match exactly. Configure the value privately in your client; no credential is embedded in this document. Both messaging operations use the same key.
   headers:
     NoStore:
       description: Application responses must not be cached.
@@ -288,9 +175,7 @@ components:
       type: string
       pattern: '^[0-9]{17,20}$'
       description: |
-        Discord identifier represented as a string to preserve integer precision.
-        Input validation checks only 17 to 20 decimal digits; existence and
-        membership are checked separately. Keep identifiers quoted in YAML.
+        Discord identifier represented as a string to preserve integer precision. Input validation checks only 17 to 20 decimal digits; existence and membership are checked separately. Keep identifiers quoted in YAML.
       example: '111111111111111111'
     HealthResponse:
       type: object
@@ -325,12 +210,7 @@ components:
     DiscordEmbed:
       type: object
       description: |
-        Supported subset of a Discord embed. No individual property is required.
-        The sum of title, description, footer, and every field name and value
-        must not exceed 6000 UTF-16 code units. That aggregate constraint cannot
-        be expressed with OpenAPI 3.0.3 keywords. Each embed receives the current
-        timestamp during construction. Empty strings are accepted and omitted
-        by the builder. Extra properties are ignored.
+        Supported subset of a Discord embed. No individual property is required. The sum of title, description, footer, and every field name and value must not exceed 6000 UTF-16 code units. That aggregate constraint cannot be expressed with OpenAPI 3.0.3 keywords. Each embed receives the current timestamp during construction. Empty strings are accepted and omitted by the builder. Extra properties are ignored.
       properties:
         title:
           type: string
@@ -351,16 +231,12 @@ components:
         thumbnailUrl:
           type: string
           description: |
-            Thumbnail accepted only when JavaScript new URL(value) succeeds
-            and the parsed protocol is https:. No extension or host allowlist
-            is enforced. Native URL parsing accepts some noncanonical spellings,
-            so a stricter URI format or regex is intentionally not imposed.
+            Thumbnail accepted only when JavaScript new URL(value) succeeds and the parsed protocol is https:. No extension or host allowlist is enforced. Native URL parsing accepts some noncanonical spellings, so a stricter URI format or regex is intentionally not imposed.
           example: https://example.com/images/study-icon.png
         imageUrl:
           type: string
           description: |
-            Image accepted only when JavaScript new URL(value) succeeds and
-            the parsed protocol is https:. Same parsing rules as thumbnailUrl.
+            Image accepted only when JavaScript new URL(value) succeeds and the parsed protocol is https:. Same parsing rules as thumbnailUrl.
           example: https://example.com/images/study-session.png
         footer:
           type: string
@@ -375,10 +251,7 @@ components:
             $ref: '#/components/schemas/EmbedField'
     DirectMessageEmbedInput:
       description: |
-        DM-specific compatibility behavior: an object is validated as an embed.
-        Null, false, zero and an empty string are also accepted and ignored
-        when non-empty content is supplied. These falsy values cannot satisfy
-        the DM message requirement on their own. Use an object for new clients.
+        DM-specific compatibility behavior: an object is validated as an embed. Null, false, zero and an empty string are also accepted and ignored when non-empty content is supplied. These falsy values cannot satisfy the DM message requirement on their own. Use an object for new clients.
       anyOf:
         - $ref: '#/components/schemas/DiscordEmbed'
         - type: object
@@ -394,18 +267,12 @@ components:
       type: string
       maxLength: 2000
       description: |
-        Optional message text; backend length uses UTF-16 code units. Empty
-        strings are accepted when another message source satisfies the
-        operation's message requirement. Guild mentions consume additional
-        space in the final outgoing message.
+        Optional message text; backend length uses UTF-16 code units. Empty strings are accepted when another message source satisfies the operation's message requirement. Guild mentions consume additional space in the final outgoing message.
       example: Your study session starts in 15 minutes.
     DirectMessageRequest:
       type: object
       description: |
-        Direct message input. Requires a valid recipient and either a content
-        string of length at least one or an embed object. Whitespace content
-        and empty embed objects pass local validation; delivery can still fail.
-        Unknown properties are accepted and ignored. Null content is rejected.
+        Direct message input. Requires a valid recipient and either a content string of length at least one or an embed object. Whitespace content and empty embed objects pass local validation; delivery can still fail. Unknown properties are accepted and ignored. Null content is rejected.
       required: [discordUserId]
       properties:
         discordUserId:
@@ -427,12 +294,7 @@ components:
     GuildMessageRequest:
       type: object
       description: |
-        Guild message input. Requires a guild and channel, plus non-whitespace
-        content, a user or role mention, or an embed with a non-empty title,
-        description, image URL, thumbnail URL or fields array. Footer/color
-        alone do not satisfy this rule. Null embed and null IDs are rejected.
-        IDs refer to targets; they do not default to GUILD_ID or other bot IDs.
-        Unknown properties are accepted and ignored.
+        Guild message input. Requires a guild and channel, plus non-whitespace content, a user or role mention, or an embed with a non-empty title, description, image URL, thumbnail URL or fields array. Footer/color alone do not satisfy this rule. Null embed and null IDs are rejected. IDs refer to targets; they do not default to GUILD_ID or other bot IDs. Unknown properties are accepted and ignored.
       required: [guildId, channelId]
       properties:
         guildId:
@@ -583,8 +445,7 @@ components:
               value: {status: online}
     HealthOffline:
       description: |
-        Discord client is not ready. The HTTP listener must already be running
-        to return this response.
+        Discord client is not ready. The HTTP listener must already be running to return this response.
       headers:
         Cache-Control:
           $ref: '#/components/headers/NoStore'
@@ -638,13 +499,7 @@ components:
                 messageUrl: https://discord.com/channels/222222222222222222/333333333333333333/555555555555555555
     DirectMessageBadRequest:
       description: |
-        Malformed JSON or InvalidDmPayloadError. Validation messages are:
-        Payload inválido.; discordUserId inválido.; Conteúdo inválido ou muito
-        longo.; Informe content ou embed.; Embed inválido.; Título inválido.;
-        Descrição inválido.; Rodapé inválido.; Cor inválida. Use #RRGGBB.;
-        As imagens precisam usar URLs HTTPS válidas.; Campos do embed inválidos.;
-        Campo do embed inválido.; O embed ultrapassou 6000 caracteres.
-        JSON parsing errors return JSON inválido. An empty body is invalid JSON.
+        Malformed JSON or InvalidDmPayloadError. Validation messages are: Payload inválido.; discordUserId inválido.; Conteúdo inválido ou muito longo.; Informe content ou embed.; Embed inválido.; Título inválido.; Descrição inválido.; Rodapé inválido.; Cor inválida. Use #RRGGBB.; As imagens precisam usar URLs HTTPS válidas.; Campos do embed inválidos.; Campo do embed inválido.; O embed ultrapassou 6000 caracteres. JSON parsing errors return JSON inválido. An empty body is invalid JSON.
       headers:
         Cache-Control:
           $ref: '#/components/headers/NoStore'
@@ -670,15 +525,7 @@ components:
               value: {error: O embed ultrapassou 6000 caracteres.}
     GuildMessageBadRequest:
       description: |
-        Malformed JSON uses ErrorResponse (JSON inválido.). Guild validation
-        uses GuildMessageErrorResponse. Its messages are: Payload inválido.;
-        IDs do Discord inválidos.; Conteúdo inválido.; Embed inválido.;
-        Título inválido.; Descrição inválido.; Rodapé inválido.;
-        Cor inválida. Use #RRGGBB.; As imagens precisam ter URLs HTTPS válidas.;
-        Campos do embed inválidos.; Campo do embed inválido.;
-        O embed ultrapassou 6000 caracteres.; Informe uma mensagem ou embed.;
-        Mensagem ultrapassou 2000 caracteres. The final length check occurs
-        after allowlist, target, permission and mention checks.
+        Malformed JSON uses ErrorResponse (JSON inválido.). Guild validation uses GuildMessageErrorResponse. Its messages are: Payload inválido.; IDs do Discord inválidos.; Conteúdo inválido.; Embed inválido.; Título inválido.; Descrição inválido.; Rodapé inválido.; Cor inválida. Use #RRGGBB.; As imagens precisam ter URLs HTTPS válidas.; Campos do embed inválidos.; Campo do embed inválido.; O embed ultrapassou 6000 caracteres.; Informe uma mensagem ou embed.; Mensagem ultrapassou 2000 caracteres. The final length check occurs after allowlist, target, permission and mention checks.
       headers:
         Cache-Control:
           $ref: '#/components/headers/NoStore'
@@ -706,9 +553,7 @@ components:
               value: {success: false, error: Mensagem ultrapassou 2000 caracteres.}
     Unauthorized:
       description: |
-        Missing or incorrect Authorization header. Authentication precedes
-        readiness checks and body parsing. The implementation does not send a
-        WWW-Authenticate header.
+        Missing or incorrect Authorization header. Authentication precedes readiness checks and body parsing. The implementation does not send a WWW-Authenticate header.
       headers:
         Cache-Control:
           $ref: '#/components/headers/NoStore'
@@ -722,9 +567,7 @@ components:
               value: {error: Unauthorized}
     DirectMessageForbidden:
       description: |
-        Numeric Discord code 50007 maps to ErrorResponse; code 50278 maps to
-        DiscordDmUnavailableErrorResponse. Other upstream codes are not
-        automatically translated into 403 responses.
+        Numeric Discord code 50007 maps to ErrorResponse; code 50278 maps to DiscordDmUnavailableErrorResponse. Other upstream codes are not automatically translated into 403 responses.
       headers:
         Cache-Control:
           $ref: '#/components/headers/NoStore'
@@ -741,10 +584,7 @@ components:
               $ref: '#/components/examples/DmUnavailable'
     GuildMessageForbidden:
       description: |
-        Guild service denies the guild/channel allowlist, required channel
-        permissions, or a role mention. The shared HTTP handler also maps
-        numeric Discord codes 50007 and 50278 before guild-specific handling,
-        retaining the DM-worded messages if those codes propagate here.
+        Guild service denies the guild/channel allowlist, required channel permissions, or a role mention. The shared HTTP handler also maps numeric Discord codes 50007 and 50278 before guild-specific handling, retaining the DM-worded messages if those codes propagate here.
       headers:
         Cache-Control:
           $ref: '#/components/headers/NoStore'
@@ -786,11 +626,7 @@ components:
               $ref: '#/components/examples/UnknownDiscordUser'
     GuildMessageNotFound:
       description: |
-        Guild is absent from the client cache, channel is unavailable or not
-        a TextChannel, or a selected member/role cannot be fetched. Fetch errors
-        for channel/member/role are also translated to these 404 responses.
-        Numeric Discord code 10013 can instead produce the shared generic
-        unknown-user response if it propagates outside those caught fetches.
+        Guild is absent from the client cache, channel is unavailable or not a TextChannel, or a selected member/role cannot be fetched. Fetch errors for channel/member/role are also translated to these 404 responses. Numeric Discord code 10013 can instead produce the shared generic unknown-user response if it propagates outside those caught fetches.
       headers:
         Cache-Control:
           $ref: '#/components/headers/NoStore'
@@ -817,10 +653,7 @@ components:
               $ref: '#/components/examples/UnknownDiscordUser'
     MethodNotAllowed:
       description: |
-        Returned for methods other than POST on the exact messaging path,
-        before authentication. Listed here to describe the path's method
-        rejection; a POST request does not take this branch. No Allow header
-        is emitted. This response does not apply to /health.
+        Returned for methods other than POST on the exact messaging path, before authentication. Listed here to describe the path's method rejection; a POST request does not take this branch. No Allow header is emitted. This response does not apply to /health.
       headers:
         Cache-Control:
           $ref: '#/components/headers/NoStore'
@@ -834,10 +667,7 @@ components:
               value: {error: Method not allowed}
     PayloadTooLarge:
       description: |
-        Request body exceeds 16384 bytes while being read, after authentication
-        and readiness checks. The handler attempts this 413 response; Node.js
-        stream destruction on early iterator exit can instead close the
-        connection before the JSON response reaches the caller.
+        Request body exceeds 16384 bytes while being read, after authentication and readiness checks. The handler attempts this 413 response; Node.js stream destruction on early iterator exit can instead close the connection before the JSON response reaches the caller.
       headers:
         Cache-Control:
           $ref: '#/components/headers/NoStore'
@@ -851,11 +681,7 @@ components:
               value: {error: Payload muito grande.}
     DiscordDeliveryFailed:
       description: |
-        Unhandled service, discord.js builder, lookup, or delivery failure.
-        This is the generic catch-all (502, not 500). Raw Discord messages and
-        codes are not exposed. Upstream errors not explicitly mapped by the
-        HTTP handler, including any surfaced rate-limit error, use this response;
-        this API has no explicit 429 response or Retry-After header.
+        Unhandled service, discord.js builder, lookup, or delivery failure. This is the generic catch-all (502, not 500). Raw Discord messages and codes are not exposed. Upstream errors not explicitly mapped by the HTTP handler, including any surfaced rate-limit error, use this response; this API has no explicit 429 response or Retry-After header.
       headers:
         Cache-Control:
           $ref: '#/components/headers/NoStore'
@@ -869,8 +695,7 @@ components:
               value: {error: Falha ao enviar mensagem pelo Discord.}
     DiscordClientUnavailable:
       description: |
-        Bearer credentials were accepted, but the Discord client is not ready.
-        This check occurs before reading or validating the body.
+        Bearer credentials were accepted, but the Discord client is not ready. This check occurs before reading or validating the body.
       headers:
         Cache-Control:
           $ref: '#/components/headers/NoStore'
